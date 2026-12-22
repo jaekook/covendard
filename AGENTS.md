@@ -13,7 +13,8 @@
 
 - This is a Python font-building CLI, not a web application. `.python-version` selects Python 3.12; use `uv` and the committed `uv.lock`.
 - Setup and checks: `uv sync --all-groups`, `make lint`, `make test`, and `make build` (Python package). Font generation uses `make download` followed by `make run`.
-- `src/covendard/builder.py` owns font transformations and variant definitions; `src/covendard/cli.py` owns selection and output orchestration; `download_upstream.py` prepares sources.
+- Under `src/covendard/`: `variants.py` owns Latin sources and variant definitions, `hangul.py` CJK coverage and Jamo composition, `metadata.py` font names and style bits, `builder.py` glyph fitting and merging, and `cli.py` selection and output orchestration.
+- Under `scripts/`: `download_upstream.py` prepares sources, `package_release.py` builds the release ZIP, and `render_specimens.cjs` renders the specimen images.
 - Supported Latin sources are `caskaydiacove` (default) and `jetbrainsmono`, using ligature-enabled Nerd Font Mono TTFs. Select with `--latin-family` or Makefile `LATIN_FAMILY`; `--latin-dir` only overrides the source directory.
 - CaskaydiaCove defaults to the output family `Covendard`. Support the five same-named Pretendard weights (ExtraLight, Light, Regular, SemiBold, Bold); do not silently approximate SemiLight or synthesize missing weights.
 - Preserve the two-cell invariant: copied Korean/CJK advance width equals exactly twice the sampled Latin advance. `--korean-scale` changes outlines, not that advance width, and may be capped per glyph.

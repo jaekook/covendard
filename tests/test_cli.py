@@ -4,32 +4,18 @@ from __future__ import annotations
 
 import pytest
 
-from covendard.builder import DEFAULT_VARIANTS, get_variants_by_names
 from covendard.cli import (
     family_file_stem,
+    resolve_korean_scales,
     select_variants,
     validate_styles,
-    validate_weights,
     write_css,
 )
+from covendard.variants import get_source_variants
 
 
 def test_family_file_stem_removes_spaces() -> None:
     assert family_file_stem("Covendard Mono") == "CovendardMono"
-
-
-def test_validate_weights_accepts_supported_weights() -> None:
-    assert validate_weights(["Regular", "Light", "Bold"]) == ["Regular", "Light", "Bold"]
-
-
-def test_validate_weights_rejects_unknown_weight() -> None:
-    with pytest.raises(ValueError, match="Unsupported"):
-        validate_weights(["Regular", "Book"])
-
-
-def test_validate_weights_rejects_black_until_matching_latin_source_exists() -> None:
-    with pytest.raises(ValueError, match="Unsupported"):
-        validate_weights(["Black"])
 
 
 def test_validate_styles_accepts_supported_styles() -> None:
@@ -42,7 +28,7 @@ def test_validate_styles_rejects_unknown_style() -> None:
 
 
 def test_select_variants_defaults_to_full_coverage() -> None:
-    assert select_variants() == list(DEFAULT_VARIANTS)
+    assert select_variants() == get_source_variants("caskaydiacove")
 
 
 def test_select_variants_weights_default_to_upright() -> None:
@@ -82,7 +68,12 @@ def test_caskaydiacove_selects_matching_sources() -> None:
         "CaskaydiaCoveNerdFontMono-Bold.ttf",
         "CaskaydiaCoveNerdFontMono-BoldItalic.ttf",
     ]
-    assert [variant.cjk_weight_name for variant in variants] == ["Regular"] * 2 + ["Bold"] * 2
+    assert [variant.cjk_filename for variant in variants] == [
+        "Pretendard-Regular.ttf",
+        "Pretendard-Regular.ttf",
+        "Pretendard-Bold.ttf",
+        "Pretendard-Bold.ttf",
+    ]
     assert [variant.css_weight for variant in variants] == [400, 400, 700, 700]
 
 
@@ -98,7 +89,7 @@ def test_caskaydiacove_all_uses_only_matching_weights() -> None:
     }
 
 
-@pytest.mark.parametrize("weight", ["Thin", "Medium", "ExtraBold", "SemiLight"])
+@pytest.mark.parametrize("weight", ["Thin", "Medium", "ExtraBold", "SemiLight", "Black"])
 def test_caskaydiacove_rejects_unmatched_weights_and_variants(weight: str) -> None:
     with pytest.raises(ValueError, match="Unsupported weight"):
         select_variants(latin_family="caskaydiacove", weights=[weight])
@@ -117,7 +108,7 @@ def test_caskaydiacove_explicit_variants_preserve_order_and_dedupe() -> None:
 
 
 def test_write_css_generates_font_face_rules(tmp_path) -> None:
-    variants = get_variants_by_names(["Regular", "Italic", "BoldItalic"])
+    variants = select_variants(variant_names=["Regular", "Italic", "BoldItalic"])
     css_path = write_css(tmp_path, "Covendard", variants)
     content = css_path.read_text(encoding="utf-8")
 
@@ -130,3 +121,16 @@ def test_write_css_generates_font_face_rules(tmp_path) -> None:
     assert "font-style: italic;" in content
     assert "Covendard-BoldItalic.woff2" in content
     assert "font-weight: 700;" in content
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ((None, None, None), (1.15, 1.20, 1.15)),
+        ((1.10, None, None), (1.10, None, None)),
+        ((None, 1.25, None), (1.15, 1.25, None)),
+        ((1.10, None, 1.05), (1.10, None, 1.05)),
+    ],
+)
+def test_resolve_korean_scales(options, expected) -> None:
+    assert resolve_korean_scales(*options) == expected

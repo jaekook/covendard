@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from covendard.builder import get_source_variants
+from covendard.variants import get_source_variants
 
 
 @pytest.fixture
 def downloader(tmp_path, monkeypatch):
-    script = Path(__file__).resolve().parents[1] / "download_upstream.py"
+    script = Path(__file__).resolve().parents[1] / "scripts" / "download_upstream.py"
     spec = importlib.util.spec_from_file_location("download_upstream", script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -34,7 +34,7 @@ def test_caskaydiacove_download_selection_and_partial_recovery(downloader, monke
             filenames = {variant.latin_filename for variant in variants}
             filenames.add("CaskaydiaCoveNerdFont-Regular.ttf")
         else:
-            filenames = {f"Pretendard-{variant.cjk_weight_name}.ttf" for variant in variants}
+            filenames = {variant.cjk_filename for variant in variants}
             filenames.add("PretendardVariable.ttf")
         with zipfile.ZipFile(output_path, "w") as archive:
             for filename in filenames:

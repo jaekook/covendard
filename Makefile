@@ -19,10 +19,10 @@ build:
 	uv build
 
 download:
-	uv run python download_upstream.py --latin-family $(LATIN_FAMILY)
+	uv run python scripts/download_upstream.py --latin-family $(LATIN_FAMILY)
 
 ensure-upstream:
-	uv run python download_upstream.py --latin-family $(LATIN_FAMILY) --ensure
+	uv run python scripts/download_upstream.py --latin-family $(LATIN_FAMILY) --ensure
 
 run: ensure-upstream
 	uv run covendard --latin-family $(LATIN_FAMILY) --variants Regular Italic Bold BoldItalic

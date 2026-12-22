@@ -9,18 +9,21 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-from covendard.builder import (
-    DEFAULT_KOREAN_SCALE,
+from covendard.builder import DEFAULT_KOREAN_SCALE, merge_fonts
+from covendard.variants import (
+    DEFAULT_LATIN_FAMILY,
     LATIN_SOURCES,
     SUPPORTED_STYLES,
-    SUPPORTED_WEIGHTS,
     FontVariant,
     get_source_variants,
     make_font_variant,
-    merge_fonts,
 )
 
 logger = logging.getLogger(__name__)
+
+# Applied only when no scale option is given.
+DEFAULT_KOREAN_SCALE_X = 1.20
+DEFAULT_KOREAN_SCALE_Y = 1.15
 
 
 def family_file_stem(family_name: str) -> str:
@@ -66,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--latin-family",
         choices=tuple(LATIN_SOURCES),
-        default="caskaydiacove",
+        default=DEFAULT_LATIN_FAMILY,
         help="Latin source family (default: caskaydiacove).",
     )
     parser.add_argument(
@@ -151,32 +154,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def dedupe_preserving_order(values: list[str]) -> list[str]:
-    """Remove duplicates while preserving user-specified order."""
-    deduped: list[str] = []
-    seen: set[str] = set()
-    for value in values:
-        if value in seen:
-            continue
-        deduped.append(value)
-        seen.add(value)
-    return deduped
-
-
-def validate_weights(weights: list[str]) -> list[str]:
-    """Validate requested weight names."""
-    deduped = dedupe_preserving_order(weights)
-    unsupported = [weight for weight in deduped if weight not in SUPPORTED_WEIGHTS]
-    if unsupported:
-        supported = ", ".join(SUPPORTED_WEIGHTS)
-        msg = f"Unsupported weight(s): {', '.join(unsupported)}. Supported: {supported}"
-        raise ValueError(msg)
-    return deduped
-
-
 def validate_styles(styles: list[str]) -> list[str]:
     """Validate requested style names."""
-    deduped = dedupe_preserving_order(styles)
+    deduped = list(dict.fromkeys(styles))
     unsupported = [style for style in deduped if style not in SUPPORTED_STYLES]
     if unsupported:
         supported = ", ".join(SUPPORTED_STYLES)
@@ -187,7 +167,7 @@ def validate_styles(styles: list[str]) -> list[str]:
 
 def select_variants(
     *,
-    latin_family: str = "caskaydiacove",
+    latin_family: str = DEFAULT_LATIN_FAMILY,
     all_variants: bool = False,
     variant_names: list[str] | None = None,
     weights: list[str] | None = None,
@@ -214,10 +194,10 @@ def select_variants(
                 f"Supported: {', '.join(by_name)}"
             )
             raise ValueError(msg)
-        return [by_name[name] for name in dedupe_preserving_order(variant_names)]
+        return [by_name[name] for name in dict.fromkeys(variant_names)]
 
-    selected_weights = dedupe_preserving_order(
-        weights if weights is not None else list(LATIN_SOURCES[latin_family].weights)
+    selected_weights = dict.fromkeys(
+        weights if weights is not None else LATIN_SOURCES[latin_family].weights
     )
     selected_styles = validate_styles(styles if styles is not None else ["normal"])
     return [
@@ -225,6 +205,28 @@ def select_variants(
         for weight in selected_weights
         for style in selected_styles
     ]
+
+
+def resolve_korean_scales(
+    scale: float | None, scale_x: float | None, scale_y: float | None
+) -> tuple[float, float | None, float | None]:
+    """Apply independent defaults when no scale option is given."""
+    if scale is None and scale_x is None and scale_y is None:
+        return DEFAULT_KOREAN_SCALE, DEFAULT_KOREAN_SCALE_X, DEFAULT_KOREAN_SCALE_Y
+    return (DEFAULT_KOREAN_SCALE if scale is None else scale), scale_x, scale_y
+
+
+def save_converted_copies(ttf_path: Path, otf_path: Path, woff2_path: Path) -> None:
+    """Save OTF-compatible and WOFF2 copies of a built TTF."""
+    logger.info("Saving OTF-compatible output: %s", otf_path)
+    with TTFont(str(ttf_path)) as font:
+        font.save(str(otf_path))
+    TTFont(str(otf_path)).close()
+
+    logger.info("Converting to WOFF2: %s", woff2_path)
+    with TTFont(str(ttf_path)) as font:
+        font.flavor = "woff2"
+        font.save(str(woff2_path))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -245,23 +247,18 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
 
-    if args.korean_scale is None and args.korean_scale_x is None and args.korean_scale_y is None:
-        args.korean_scale_x = 1.20
-        args.korean_scale_y = 1.15
-    if args.korean_scale is None:
-        args.korean_scale = DEFAULT_KOREAN_SCALE
+    korean_scale, korean_scale_x, korean_scale_y = resolve_korean_scales(
+        args.korean_scale, args.korean_scale_x, args.korean_scale_y
+    )
 
     latin_dir = Path(args.latin_dir or f"upstream/{args.latin_family}")
-    family_name = args.family_name or LATIN_SOURCES[args.latin_family].family_name
     cjk_dir = Path(args.cjk_dir)
-    base_output_dir = Path(args.output_dir)
-    ttf_dir = base_output_dir / "ttf"
-    otf_dir = base_output_dir / "otf"
-    web_dir = base_output_dir / "webfont"
-
-    ttf_dir.mkdir(parents=True, exist_ok=True)
-    otf_dir.mkdir(parents=True, exist_ok=True)
-    web_dir.mkdir(parents=True, exist_ok=True)
+    family_name = args.family_name or LATIN_SOURCES[args.latin_family].family_name
+    ttf_dir, otf_dir, web_dir = (
+        Path(args.output_dir) / folder for folder in ("ttf", "otf", "webfont")
+    )
+    for directory in (ttf_dir, otf_dir, web_dir):
+        directory.mkdir(parents=True, exist_ok=True)
 
     stem = family_file_stem(family_name)
     logger.info(
@@ -271,10 +268,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for variant in variants:
         latin_path = latin_dir / variant.latin_filename
-        cjk_path = cjk_dir / f"Pretendard-{variant.cjk_weight_name}.ttf"
-        output_path_ttf = ttf_dir / f"{stem}-{variant.output_suffix}.ttf"
-        output_path_otf = otf_dir / f"{stem}-{variant.output_suffix}.otf"
-        output_path_woff2 = web_dir / f"{stem}-{variant.output_suffix}.woff2"
+        cjk_path = cjk_dir / variant.cjk_filename
+        output_name = f"{stem}-{variant.output_suffix}"
+        ttf_path = ttf_dir / f"{output_name}.ttf"
 
         if not latin_path.exists():
             logger.error("Latin font file not found: %s", latin_path)
@@ -289,13 +285,12 @@ def main(argv: list[str] | None = None) -> int:
             stats = merge_fonts(
                 latin_path=latin_path,
                 cjk_path=cjk_path,
-                output_path=output_path_ttf,
+                output_path=ttf_path,
                 family_name=family_name,
                 subfamily_name=variant.subfamily_name,
-                korean_scale=args.korean_scale,
-                korean_scale_x=args.korean_scale_x,
-                korean_scale_y=args.korean_scale_y,
-                typographic_subfamily_name=variant.typographic_subfamily_name,
+                korean_scale=korean_scale,
+                korean_scale_x=korean_scale_x,
+                korean_scale_y=korean_scale_y,
                 is_italic=variant.is_italic,
                 css_weight=variant.css_weight,
             )
@@ -307,18 +302,9 @@ def main(argv: list[str] | None = None) -> int:
                 stats.latin_advance,
                 stats.korean_advance,
             )
-
-            logger.info("Saving OTF-compatible output: %s", output_path_otf)
-            otf_font = TTFont(str(output_path_ttf))
-            otf_font.save(str(output_path_otf))
-            TTFont(str(output_path_otf)).close()
-            otf_font.close()
-
-            logger.info("Converting to WOFF2: %s", output_path_woff2)
-            web_font = TTFont(str(output_path_ttf))
-            web_font.flavor = "woff2"
-            web_font.save(str(output_path_woff2))
-            web_font.close()
+            save_converted_copies(
+                ttf_path, otf_dir / f"{output_name}.otf", web_dir / f"{output_name}.woff2"
+            )
         except Exception:
             logger.exception("Failed to build variant %s", variant.output_suffix)
             return 1

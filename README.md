@@ -72,6 +72,17 @@ uv run covendard --help
 배포 스크립트는 `dist/Covendard.zip`과 SHA-256을 만들며,
 `--site-dir ../cloudflare-pages/public/covendard`로 사이트 다운로드·웹폰트도 갱신합니다.
 
+## 저장소 구조
+
+| 경로 | 내용 |
+| --- | --- |
+| `src/covendard/` | 빌드 코드: `variants.py`(원본·스타일 정의), `hangul.py`(한글 범위·자모 조합), `metadata.py`(이름·스타일 정보), `builder.py`(글리프 맞춤·병합), `cli.py`(명령행) |
+| `scripts/` | 원본 다운로드, 배포 ZIP 생성, 견본 이미지 렌더링 |
+| `tests/` | 모듈별 테스트와 실제 폰트 병합 테스트 |
+| `docs/` | [폰트 기술 조사](docs/README.md) |
+| `assets/specimens/` | README 견본 이미지와 HTML 원본 |
+| `upstream/`, `fonts/`, `dist/` | 원본·생성 폰트·배포 파일(Git 제외) |
+
 ## 출처
 
 [Jetendard](https://github.com/kuskhan/jetendard)에서 파생되었으며, 기존 프로젝트가 참고한

@@ -74,6 +74,17 @@ Generated fonts, ZIP files and upstream sources are not tracked in Git.
 The package script writes `dist/Covendard.zip` and a SHA-256 checksum; it can also
 copy release assets to the site using `--site-dir ../cloudflare-pages/public/covendard`.
 
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/covendard/` | Build code: `variants.py` (sources and styles), `hangul.py` (Korean coverage and Jamo composition), `metadata.py` (names and style bits), `builder.py` (glyph fitting and merging), `cli.py` (command line) |
+| `scripts/` | Source download, release ZIP packaging, specimen rendering |
+| `tests/` | Per-module tests and real font merge tests |
+| `docs/` | [Font research notes](docs/README.md) (Korean) |
+| `assets/specimens/` | README specimen images and their HTML source |
+| `upstream/`, `fonts/`, `dist/` | Sources, generated fonts, release files (not in Git) |
+
 ## Credits and license
 
 Derived from [Jetendard](https://github.com/kuskhan/jetendard), which credits

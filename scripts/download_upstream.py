@@ -6,15 +6,11 @@ import argparse
 import logging
 import shutil
 import subprocess
-import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-
-from covendard.builder import LATIN_SOURCES, get_source_variants  # noqa: E402
+from covendard.variants import DEFAULT_LATIN_FAMILY, LATIN_SOURCES, get_source_variants
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -148,7 +144,9 @@ def write_sources_note(latin_family: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Download a supported Nerd Font Mono family and matching Pretendard files."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--latin-family", choices=tuple(LATIN_SOURCES), default="caskaydiacove")
+    parser.add_argument(
+        "--latin-family", choices=tuple(LATIN_SOURCES), default=DEFAULT_LATIN_FAMILY
+    )
     parser.add_argument(
         "--ensure", action="store_true", help="Skip if required fonts already exist."
     )
