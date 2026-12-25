@@ -11,7 +11,7 @@
 
 # Project constraints
 
-- This is a Python font-building CLI, not a web application. `.python-version` selects Python 3.12; use `uv` and the committed `uv.lock`.
+- This is a Python font-building CLI, not a web application. `.python-version` selects Python 3.14, while `pyproject.toml` keeps supporting 3.12 or later; use `uv` and the committed `uv.lock`.
 - Setup and checks: `uv sync --all-groups`, `make lint`, `make test`, and `make build` (Python package). Font generation uses `make download` followed by `make run`.
 - Under `src/covendard/`: `variants.py` owns Latin sources and variant definitions, `hangul.py` CJK coverage and Jamo composition, `metadata.py` font names and style bits, `builder.py` glyph fitting and merging, and `cli.py` selection and output orchestration.
 - Under `scripts/`: `download_upstream.py` prepares sources, `package_release.py` builds the release ZIP, and `render_specimens.cjs` renders the specimen images.

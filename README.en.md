@@ -42,7 +42,7 @@ OTF files retain TrueType outlines; they are not CFF conversions.
 
 ## Build
 
-Python 3.12 and uv are required. Versions are recorded in `uv.lock`.
+Python 3.14 (3.12 or later is supported) and uv are used. Versions are recorded in `uv.lock`.
 
 ```sh
 uv sync --locked --all-groups

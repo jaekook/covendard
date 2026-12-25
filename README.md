@@ -41,7 +41,7 @@ TrueType 윤곽을 유지한 출력입니다.
 
 ## 빌드와 검증
 
-Python 3.12와 uv를 사용하며 의존성 버전은 `uv.lock`에 고정되어 있습니다.
+Python 3.14(3.12 이상 지원)와 uv를 사용하며 의존성 버전은 `uv.lock`에 고정되어 있습니다.
 
 ```sh
 uv sync --locked --all-groups
